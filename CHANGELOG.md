@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-28
+
+First release: pause a YouTube video, select the text in the frame, and copy it.
+
 ### Added
 
 - Manifest V3 extension skeleton with a content script on youtube.com.
@@ -26,3 +30,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In-flight OCR is cancelled when the video resumes. One worker serves all tabs, and only each
   tab's newest frame runs. Worker start-up and recognition time out instead of hanging.
 - Toolbar popup with an on/off toggle (`storage` permission).
+
+[Unreleased]: https://github.com/Baraa-Rj/text-reader-from-videos/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Baraa-Rj/text-reader-from-videos/releases/tag/v0.1.0
