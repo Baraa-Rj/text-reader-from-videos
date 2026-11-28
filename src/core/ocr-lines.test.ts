@@ -29,21 +29,23 @@ describe('extractLines', () => {
   it('drops words below the confidence threshold and shrinks the line box', () => {
     const [line] = extractLines(
       [block([word('noise', 30, 0, 0, 5, 5), word('kept', 80, 10, 10, 30, 20)])],
-      60,
+      { minConfidence: 60 },
     );
     expect(line?.text).toBe('kept');
     expect(line?.bbox).toEqual({ x: 10, y: 10, width: 20, height: 10 });
   });
 
   it('keeps a word exactly at the threshold', () => {
-    expect(extractLines([block([word('edge', 60, 0, 0, 10, 10)])], 60)).toHaveLength(1);
+    expect(
+      extractLines([block([word('edge', 60, 0, 0, 10, 10)])], { minConfidence: 60 }),
+    ).toHaveLength(1);
   });
 
   it('drops lines whose words are all filtered out', () => {
     expect(
-      extractLines([block([word('a', 10, 0, 0, 1, 1)], [word('b', 90, 0, 10, 1, 11)])], 60).map(
-        (l) => l.text,
-      ),
+      extractLines([block([word('a', 10, 0, 0, 1, 1)], [word('b', 90, 0, 10, 1, 11)])], {
+        minConfidence: 60,
+      }).map((l) => l.text),
     ).toEqual(['b']);
   });
 
@@ -53,6 +55,16 @@ describe('extractLines', () => {
         (l) => l.text,
       ),
     ).toEqual(['url']);
+  });
+
+  it('uses the default threshold when none is given', () => {
+    expect(extractLines([block([word('low', 59, 0, 0, 1, 1)])])).toEqual([]);
+  });
+
+  it('maps boxes from an upscaled image back to frame pixels', () => {
+    const [line] = extractLines([block([word('big', 90, 20, 40, 120, 80)])], { scale: 2 });
+    expect(line?.bbox).toEqual({ x: 10, y: 20, width: 50, height: 20 });
+    expect(line?.words[0]?.bbox).toEqual({ x: 10, y: 20, width: 50, height: 20 });
   });
 
   it('keeps reading order across blocks, paragraphs, and lines', () => {
