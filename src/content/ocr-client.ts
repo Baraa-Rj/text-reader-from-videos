@@ -1,6 +1,7 @@
 import {
   type CancelRecognitionRequest,
   isRecognizeFrameResponse,
+  type ReadMode,
   RECOGNITION_CANCELLED,
   type RecognizeFrameRequest,
 } from '../core/messages';
@@ -14,10 +15,14 @@ const OCR_RESPONSE_TIMEOUT_MS = 60_000;
  * Sends a frame to the offscreen OCR worker (via the service worker) and returns its lines, or
  * `null` if the request was cancelled before it ran.
  */
-export async function recognizeFrame(canvas: OffscreenCanvas): Promise<readonly OcrLine[] | null> {
+export async function recognizeFrame(
+  canvas: OffscreenCanvas,
+  mode: ReadMode,
+): Promise<readonly OcrLine[] | null> {
   // Runtime messages are JSON-serialized, so the frame travels as a lossless PNG data URL.
   const request: RecognizeFrameRequest = {
     type: 'recognize-frame',
+    mode,
     imageDataUrl: await blobToDataUrl(await canvas.convertToBlob({ type: 'image/png' })),
   };
   const response: unknown = await withTimeout(

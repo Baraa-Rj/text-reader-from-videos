@@ -30,8 +30,10 @@ To build it yourself instead, see [Development](#development).
 3. Copy it with Ctrl+C or right-click → Copy. Line breaks are kept.
 4. The layer goes away when you press Escape, resume playback, seek, or open another video. It
    follows the player through theater mode, fullscreen, and window resizes.
-5. Alt+Shift+T reads the current frame again (and pauses a playing video first). You can change
-   the shortcut at `chrome://extensions/shortcuts`.
+5. **Missing some text? Press Alt+Shift+T** for a thorough read. It takes about twice as long
+   (3–5 s) and finds text that the quick read on pause merges or skips, such as a URL next to an
+   equation or a slide title. It also pauses a playing video first. You can change the shortcut at
+   `chrome://extensions/shortcuts`.
 
 If no text is found, nothing is shown. To turn the extension off, click its toolbar icon and
 uncheck **Read text when a YouTube video is paused**.
@@ -54,7 +56,7 @@ flowchart LR
   worker -- "blocks → lines → words" --> offscreen
   offscreen -- "3. lines + boxes" --> sw
   sw -- "4. lines + boxes" --> content
-  shortcut["Alt+Shift+T"] --> sw
+  shortcut["Alt+Shift+T<br/>(thorough read)"] --> sw
   sw -- "read-frame-text" --> content
   popup["Popup toggle"] --> storage[("chrome.storage")] --> content
 ```
@@ -64,7 +66,8 @@ flowchart LR
    are readable. A tab-screenshot fallback exists for tainted frames.
 2. **OCR.** Content scripts on youtube.com can't host the extension's worker, so the frame goes to
    an offscreen document through the service worker. One Tesseract worker stays alive between
-   pauses and serves all tabs, and only each tab's newest frame is processed.
+   pauses and serves all tabs, and only each tab's newest frame is processed. A pause runs one
+   single-block pass; the shortcut adds a sparse-text pass and merges in what it finds.
 3. **Layout.** Line boxes are mapped from video pixels to the player (`object-fit` letterbox and
    pillarbox math), split at wide gaps, and drawn as transparent spans stretched to each box.
 4. **Lifecycle.** Play, seek, navigation, and Escape remove the layer; resizes, theater mode, and
@@ -96,17 +99,20 @@ clipboard. Copying uses the browser's normal selection.
 - **Hard text is missed or garbled.** That includes low-contrast grey text, text on colored
   buttons, stylized fonts, and text behind a presenter. Stray symbols (a mouse cursor, a logo) can
   appear as extra one-character lines. Upscaling small frames sometimes puts a space inside a word.
-- **Slide titles can be missed.** Tesseract.js reads each frame as a single text block. That keeps
-  code and terminal lines intact, but a large title set apart from the body text may be skipped.
-  See [docs/ocr.md](docs/ocr.md).
+- **The quick read on pause can miss text.** It reads each frame as a single text block, which
+  keeps code and terminal lines intact, but a large title set apart from the body, or small text
+  that shares a row with something much bigger (a URL beside an equation), may be skipped. Press
+  Alt+Shift+T for the thorough read. See [docs/ocr.md](docs/ocr.md).
 - **Speed:** about 1.2–2 s from pause to layer for typical frames, and up to 3–4 s for dense frames
-  (40+ lines, such as a full code editor at 1080p). The first pause after starting the browser
+  (40+ lines, such as a full code editor at 1080p). The thorough read takes about twice as long. The first pause after starting the browser
   adds about 0.3 s while the OCR worker starts.
 - **Text under the player controls** can't be selected while the controls are visible; they stay
   on top so they keep working. They hide after a moment without mouse movement.
 - **The selection highlight is approximate.** It covers the detected box but uses a standard font,
   so it doesn't trace the video's letters exactly. The copied text is unaffected.
 - **Seeking while paused** removes the layer without reading the new frame. Press Alt+Shift+T.
+- **URLs aren't corrected.** OCR can drop or misread characters (for example `http://` or a final
+  letter), so check a copied URL before using it.
 - **DRM-protected videos** (some purchased movies) decode to black frames, so no text is found.
 - **No custom icon yet;** Chrome shows a generic letter icon in the toolbar.
 

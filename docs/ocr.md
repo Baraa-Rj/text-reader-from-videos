@@ -81,8 +81,36 @@ tool defaults to 3 (fully automatic). Words at or above 60% confidence, 2× gray
 | GitHub sign-up page | navigation and form text                       | fragmented            | fragmented, extra noise      |
 | Lecture slide (MIT) | all bullets; **title missed**                  | title and all bullets | title, bullets, and noise    |
 
-Code and terminal text matter most for this extension, so the default (6) stays. The cost is
-that a slide title set far apart from the body can be missed.
+Code and terminal text matter most for this extension, so a pause runs PSM 6 only. The cost is
+that a slide title set far apart from the body can be missed. Small text that shares a row with
+much larger text is missed too: on a CS231n slide, the URL
+`http://cs.stanford.edu/people/karpathy/convnetjs/demo/classify2d.html` sat beside the equation
+`L(W) = 1/N Σ …`. PSM 6 read both as one tall line, and the URL came out as `NO Gh A» html)` at
+0–31% confidence.
+
+## Thorough read (Alt+Shift+T)
+
+The shortcut runs PSM 6 and then PSM 11 (sparse text) on the same preprocessed image, and
+`mergeLines` (`src/core/merge-lines.ts`) combines them word by word. "Covers" means overlapping at
+least half of a word's area:
+
+1. Sparse-pass words that PSM 6 words cover are dropped, so the PSM 6 reading wins wherever both
+   found text (code lines stay intact).
+2. What is left of a sparse line is added if it has at least 3 letters or digits (drops `|`, `—~`).
+3. PSM 6 words that the added words cover are dropped as misreads.
+4. Added lines go into reading order (same row: left to right).
+
+Measured in Chromium on four frames, after the worker had started:
+
+| Frame              | Fast (PSM 6)         | Thorough (6 + 11)                                                                                                   |
+| ------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| CS231n slide (URL) | 5 lines, 2.0 s       | 8 lines, 4.0 s: adds `cs.stanford.edu/people/karpathy/convnetjs/demo/classify2d.htm`, `λ = 0.01`, `TensorFlow Play` |
+| MIT lecture slide  | 10 lines, 1.9 s      | 11 lines, 3.8 s: adds the title `WHAT DOES A COMPUTER DO`                                                           |
+| React code editor  | 36 lines, 3.0 s      | 49 lines, 5.5 s: code lines unchanged; adds sidebar text                                                            |
+| Python terminal    | 3–4 lines, 1.7–2.5 s | 5 lines, 3.4 s                                                                                                      |
+
+Tesseract still drops characters in some words (the URL above lost `http://` and its final `l`).
+The merge can't add what neither pass reads.
 
 ## Timing
 
