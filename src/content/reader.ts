@@ -1,4 +1,5 @@
 import type { FrameGeometry } from '../core/mapping';
+import type { ReadMode } from '../core/messages';
 import type { OcrLine } from '../core/ocr-lines';
 import { log } from '../shared/log';
 import { captureFrame } from './capture';
@@ -8,6 +9,11 @@ import { layoutForVideo, videoRectInPlayer } from './placement';
 import { TextLayer } from './text-layer';
 
 export const PLAYER_SELECTOR = '#movie_player';
+
+const STATUS_TEXT: Record<ReadMode, string> = {
+  fast: 'Reading text…',
+  thorough: 'Reading all text…',
+};
 
 interface Shown {
   readonly video: HTMLVideoElement;
@@ -39,7 +45,7 @@ export class FrameReader {
     });
   }
 
-  async read(video: HTMLVideoElement): Promise<void> {
+  async read(video: HTMLVideoElement, mode: ReadMode): Promise<void> {
     const player = video.closest<HTMLElement>(PLAYER_SELECTOR);
     if (player === null) return;
     this.dismiss();
@@ -49,7 +55,7 @@ export class FrameReader {
     });
     this.#layer = layer;
     layer.place(videoRectInPlayer(video, player));
-    layer.showStatus('Reading text…');
+    layer.showStatus(STATUS_TEXT[mode]);
 
     try {
       const started = performance.now();
@@ -65,14 +71,14 @@ export class FrameReader {
       this.#ocrPending = true;
       let lines;
       try {
-        lines = await recognizeFrame(frame.canvas);
+        lines = await recognizeFrame(frame.canvas, mode);
       } finally {
         if (readId === this.#readId) this.#ocrPending = false;
       }
       if (readId !== this.#readId || lines === null) return;
       log(
         `OCR found ${String(lines.length)} lines in ${String(Math.round(performance.now() - started))} ms ` +
-          `(${String(frame.canvas.width)}×${String(frame.canvas.height)} ${frame.geometry.kind} frame)`,
+          `(${String(frame.canvas.width)}×${String(frame.canvas.height)} ${frame.geometry.kind} frame, ${mode})`,
       );
       if (lines.length === 0) {
         this.dismiss();

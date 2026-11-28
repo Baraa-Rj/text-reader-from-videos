@@ -46,16 +46,27 @@ describe('recognize messages', () => {
   const image = 'data:image/png;base64,';
 
   it('accepts recognize requests that carry an image', () => {
-    expect(isRecognizeFrameRequest({ type: 'recognize-frame', imageDataUrl: image })).toBe(true);
     expect(
-      isOffscreenRecognizeRequest({ type: 'offscreen-recognize', tabId: 7, imageDataUrl: image }),
+      isRecognizeFrameRequest({ type: 'recognize-frame', mode: 'fast', imageDataUrl: image }),
+    ).toBe(true);
+    expect(
+      isOffscreenRecognizeRequest({
+        type: 'offscreen-recognize',
+        tabId: 7,
+        mode: 'thorough',
+        imageDataUrl: image,
+      }),
     ).toBe(true);
   });
 
   it('requires a tab id on offscreen requests', () => {
-    expect(isOffscreenRecognizeRequest({ type: 'offscreen-recognize', imageDataUrl: image })).toBe(
-      false,
-    );
+    expect(
+      isOffscreenRecognizeRequest({
+        type: 'offscreen-recognize',
+        mode: 'fast',
+        imageDataUrl: image,
+      }),
+    ).toBe(false);
     expect(isOffscreenCancelRequest({ type: 'offscreen-cancel' })).toBe(false);
     expect(isOffscreenCancelRequest({ type: 'offscreen-cancel', tabId: '7' })).toBe(false);
     expect(isOffscreenCancelRequest({ type: 'offscreen-cancel', tabId: 7 })).toBe(true);
@@ -68,19 +79,26 @@ describe('recognize messages', () => {
 
   it('does not confuse the content and offscreen request types', () => {
     expect(
-      isOffscreenRecognizeRequest({ type: 'recognize-frame', tabId: 7, imageDataUrl: image }),
+      isOffscreenRecognizeRequest({
+        type: 'recognize-frame',
+        tabId: 7,
+        mode: 'fast',
+        imageDataUrl: image,
+      }),
     ).toBe(false);
-    expect(isRecognizeFrameRequest({ type: 'offscreen-recognize', imageDataUrl: image })).toBe(
-      false,
-    );
+    expect(
+      isRecognizeFrameRequest({ type: 'offscreen-recognize', mode: 'fast', imageDataUrl: image }),
+    ).toBe(false);
   });
 
-  it.each([{ type: 'recognize-frame' }, { type: 'recognize-frame', imageDataUrl: 1 }])(
-    'rejects recognize request without an image %j',
-    (value) => {
-      expect(isRecognizeFrameRequest(value)).toBe(false);
-    },
-  );
+  it.each([
+    { type: 'recognize-frame', mode: 'fast' },
+    { type: 'recognize-frame', mode: 'fast', imageDataUrl: 1 },
+    { type: 'recognize-frame', imageDataUrl: image },
+    { type: 'recognize-frame', mode: 'slow', imageDataUrl: image },
+  ])('rejects recognize request without a valid image and mode %j', (value) => {
+    expect(isRecognizeFrameRequest(value)).toBe(false);
+  });
 
   it('accepts well-formed recognize responses', () => {
     expect(isRecognizeFrameResponse({ ok: true, lines: [] })).toBe(true);

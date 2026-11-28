@@ -2,6 +2,7 @@ import {
   isRecognizeFrameResponse,
   type OffscreenCancelRequest,
   type OffscreenRecognizeRequest,
+  type ReadMode,
   type RecognizeFrameResponse,
 } from '../core/messages';
 
@@ -38,11 +39,17 @@ function offscreenReady(): Promise<void> {
 /** Runs OCR in the offscreen document. Never rejects; failures come back as `ok: false`. */
 export async function recognizeInOffscreen(
   tabId: number,
+  mode: ReadMode,
   imageDataUrl: string,
 ): Promise<RecognizeFrameResponse> {
   try {
     await offscreenReady();
-    const request: OffscreenRecognizeRequest = { type: 'offscreen-recognize', tabId, imageDataUrl };
+    const request: OffscreenRecognizeRequest = {
+      type: 'offscreen-recognize',
+      tabId,
+      mode,
+      imageDataUrl,
+    };
     const response: unknown = await chrome.runtime.sendMessage(request);
     if (!isRecognizeFrameResponse(response)) return { ok: false, error: 'Malformed OCR response' };
     return response;

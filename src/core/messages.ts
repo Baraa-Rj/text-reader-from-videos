@@ -16,9 +16,16 @@ export interface CaptureVisibleTabRequest {
 export type CaptureVisibleTabResponse =
   { readonly ok: true; readonly dataUrl: string } | { readonly ok: false; readonly error: string };
 
+/**
+ * `fast`: one pass that keeps code and terminal lines intact (used on pause).
+ * `thorough`: adds a sparse-text pass for text the first pass missed (keyboard shortcut).
+ */
+export type ReadMode = 'fast' | 'thorough';
+
 /** Content script → service worker: run OCR on a captured frame (PNG data URL). */
 export interface RecognizeFrameRequest {
   readonly type: 'recognize-frame';
+  readonly mode: ReadMode;
   readonly imageDataUrl: string;
 }
 
@@ -31,6 +38,7 @@ export interface CancelRecognitionRequest {
 export interface OffscreenRecognizeRequest {
   readonly type: 'offscreen-recognize';
   readonly tabId: number;
+  readonly mode: ReadMode;
   readonly imageDataUrl: string;
 }
 
@@ -69,12 +77,16 @@ function hasImageDataUrl(value: object): boolean {
   return 'imageDataUrl' in value && typeof value.imageDataUrl === 'string';
 }
 
+function hasMode(value: object): boolean {
+  return 'mode' in value && (value.mode === 'fast' || value.mode === 'thorough');
+}
+
 function hasTabId(value: object): boolean {
   return 'tabId' in value && typeof value.tabId === 'number';
 }
 
 export function isRecognizeFrameRequest(value: unknown): value is RecognizeFrameRequest {
-  return hasType(value, 'recognize-frame') && hasImageDataUrl(value);
+  return hasType(value, 'recognize-frame') && hasMode(value) && hasImageDataUrl(value);
 }
 
 export function isCancelRecognitionRequest(value: unknown): value is CancelRecognitionRequest {
@@ -82,7 +94,12 @@ export function isCancelRecognitionRequest(value: unknown): value is CancelRecog
 }
 
 export function isOffscreenRecognizeRequest(value: unknown): value is OffscreenRecognizeRequest {
-  return hasType(value, 'offscreen-recognize') && hasImageDataUrl(value) && hasTabId(value);
+  return (
+    hasType(value, 'offscreen-recognize') &&
+    hasMode(value) &&
+    hasImageDataUrl(value) &&
+    hasTabId(value)
+  );
 }
 
 export function isOffscreenCancelRequest(value: unknown): value is OffscreenCancelRequest {

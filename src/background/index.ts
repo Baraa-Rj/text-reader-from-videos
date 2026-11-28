@@ -25,7 +25,7 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
   const tabId = sender.tab?.id;
   if (tabId === undefined) return false;
   if (isRecognizeFrameRequest(message)) {
-    void recognizeInOffscreen(tabId, message.imageDataUrl).then(sendResponse);
+    void recognizeInOffscreen(tabId, message.mode, message.imageDataUrl).then(sendResponse);
     return true;
   }
   if (isCancelRecognitionRequest(message)) {
