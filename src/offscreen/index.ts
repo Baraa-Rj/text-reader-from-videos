@@ -1,40 +1,80 @@
 import { createWorker, OEM, type Worker } from 'tesseract.js';
-import { isOffscreenRecognizeRequest, type RecognizeFrameResponse } from '../core/messages';
-import { extractLines } from '../core/ocr-lines';
+import { LatestOnlyQueue, SKIPPED } from '../core/latest-queue';
+import {
+  isOffscreenCancelRequest,
+  isOffscreenRecognizeRequest,
+  RECOGNITION_CANCELLED,
+  type RecognizeFrameResponse,
+} from '../core/messages';
+import { extractLines, type OcrLine } from '../core/ocr-lines';
+import { TimeoutError, withTimeout } from '../core/timeout';
 import { prepareForOcr } from './preprocess';
+
+const WORKER_START_TIMEOUT_MS = 20_000;
+const RECOGNIZE_TIMEOUT_MS = 20_000;
 
 let workerPromise: Promise<Worker> | null = null;
 
+/** One worker for every tab, run one frame at a time; each tab's newest frame wins. */
+const queue = new LatestOnlyQueue<number>();
+
 /** One Tesseract worker, created on first use and kept alive for later frames. */
 function getWorker(): Promise<Worker> {
-  workerPromise ??= createWorker('eng', OEM.LSTM_ONLY, {
-    // Paths match the files copied by scripts/build.ts.
-    workerPath: chrome.runtime.getURL('tesseract/worker.min.js'),
-    corePath: chrome.runtime.getURL('tesseract/core/'),
-    langPath: chrome.runtime.getURL('tesseract/lang/'),
-    // The extension CSP only allows scripts from the package, so no blob: worker.
-    workerBlobURL: false,
-    // The language data ships with the extension; an IndexedDB copy would only duplicate it.
-    cacheMethod: 'none',
-  }).catch((error: unknown) => {
+  workerPromise ??= withTimeout(
+    createWorker('eng', OEM.LSTM_ONLY, {
+      // Paths match the files copied by scripts/build.ts.
+      workerPath: chrome.runtime.getURL('tesseract/worker.min.js'),
+      corePath: chrome.runtime.getURL('tesseract/core/'),
+      langPath: chrome.runtime.getURL('tesseract/lang/'),
+      // The extension CSP only allows scripts from the package, so no blob: worker.
+      workerBlobURL: false,
+      // The language data ships with the extension; an IndexedDB copy would only duplicate it.
+      cacheMethod: 'none',
+    }),
+    WORKER_START_TIMEOUT_MS,
+    'Starting the OCR worker',
+  ).catch((error: unknown) => {
     workerPromise = null;
     throw error;
   });
   return workerPromise;
 }
 
-async function recognize(imageDataUrl: string): Promise<RecognizeFrameResponse> {
+async function recognizeNow(imageDataUrl: string): Promise<readonly OcrLine[]> {
+  const [worker, image] = await Promise.all([getWorker(), prepareForOcr(imageDataUrl)]);
   try {
-    const [worker, image] = await Promise.all([getWorker(), prepareForOcr(imageDataUrl)]);
-    const { data } = await worker.recognize(image.canvas, {}, { blocks: true, text: false });
-    return { ok: true, lines: extractLines(data.blocks ?? [], { scale: image.scale }) };
+    const { data } = await withTimeout(
+      worker.recognize(image.canvas, {}, { blocks: true, text: false }),
+      RECOGNIZE_TIMEOUT_MS,
+      'OCR',
+    );
+    return extractLines(data.blocks ?? [], { scale: image.scale });
+  } catch (error) {
+    // A worker that stopped answering would block every later frame: replace it.
+    if (error instanceof TimeoutError) {
+      workerPromise = null;
+      void worker.terminate().catch(() => undefined);
+    }
+    throw error;
+  }
+}
+
+async function recognize(tabId: number, imageDataUrl: string): Promise<RecognizeFrameResponse> {
+  try {
+    const lines = await queue.run(tabId, () => recognizeNow(imageDataUrl));
+    if (lines === SKIPPED) return { ok: false, error: RECOGNITION_CANCELLED };
+    return { ok: true, lines };
   } catch (error) {
     return { ok: false, error: String(error) };
   }
 }
 
 chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
+  if (isOffscreenCancelRequest(message)) {
+    queue.cancel(message.tabId);
+    return false;
+  }
   if (!isOffscreenRecognizeRequest(message)) return false;
-  void recognize(message.imageDataUrl).then(sendResponse);
+  void recognize(message.tabId, message.imageDataUrl).then(sendResponse);
   return true;
 });

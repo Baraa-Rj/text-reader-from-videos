@@ -1,42 +1,60 @@
 import {
-  type OffscreenRecognizeRequest,
   isRecognizeFrameResponse,
+  type OffscreenCancelRequest,
+  type OffscreenRecognizeRequest,
   type RecognizeFrameResponse,
 } from '../core/messages';
 
 const OFFSCREEN_PATH = 'offscreen/offscreen.html';
 
-let creating: Promise<void> | null = null;
+let ready: Promise<void> | null = null;
 
-/** Creates the offscreen document that hosts the OCR worker, unless it already exists. */
-async function ensureOffscreenDocument(): Promise<void> {
+async function openOffscreenDocument(): Promise<void> {
   const existing = await chrome.runtime.getContexts({
     contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT],
     documentUrls: [chrome.runtime.getURL(OFFSCREEN_PATH)],
   });
   if (existing.length > 0) return;
-  // Concurrent requests share one creation; creating a second document would throw.
-  creating ??= chrome.offscreen
-    .createDocument({
-      url: OFFSCREEN_PATH,
-      reasons: [chrome.offscreen.Reason.WORKERS],
-      justification: 'Runs the local Tesseract OCR worker on paused video frames.',
-    })
-    .finally(() => {
-      creating = null;
-    });
-  await creating;
+  await chrome.offscreen.createDocument({
+    url: OFFSCREEN_PATH,
+    reasons: [chrome.offscreen.Reason.WORKERS],
+    justification: 'Runs the local Tesseract OCR worker on paused video frames.',
+  });
+}
+
+/**
+ * Resolves once the offscreen document that hosts the OCR worker exists. Every caller awaits the
+ * same promise, so messages to the document go out in the order requests arrived. A cancel can't
+ * overtake the next recognize request from the same tab.
+ */
+function offscreenReady(): Promise<void> {
+  ready ??= openOffscreenDocument().catch((error: unknown) => {
+    ready = null;
+    throw error;
+  });
+  return ready;
 }
 
 /** Runs OCR in the offscreen document. Never rejects; failures come back as `ok: false`. */
-export async function recognizeInOffscreen(imageDataUrl: string): Promise<RecognizeFrameResponse> {
+export async function recognizeInOffscreen(
+  tabId: number,
+  imageDataUrl: string,
+): Promise<RecognizeFrameResponse> {
   try {
-    await ensureOffscreenDocument();
-    const request: OffscreenRecognizeRequest = { type: 'offscreen-recognize', imageDataUrl };
+    await offscreenReady();
+    const request: OffscreenRecognizeRequest = { type: 'offscreen-recognize', tabId, imageDataUrl };
     const response: unknown = await chrome.runtime.sendMessage(request);
     if (!isRecognizeFrameResponse(response)) return { ok: false, error: 'Malformed OCR response' };
     return response;
   } catch (error) {
     return { ok: false, error: String(error) };
   }
+}
+
+/** Drops the tab's waiting OCR request, if the offscreen document is running. */
+export async function cancelInOffscreen(tabId: number): Promise<void> {
+  if (ready === null) return;
+  await ready;
+  const request: OffscreenCancelRequest = { type: 'offscreen-cancel', tabId };
+  await chrome.runtime.sendMessage(request);
 }

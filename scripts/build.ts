@@ -45,7 +45,7 @@ await rm(OUT_DIR, { recursive: true, force: true });
 await Promise.all(TESSERACT_ASSETS.map(([from, to]) => cp(from, `${OUT_DIR}/${to}`)));
 
 // Service worker and extension pages: ES modules. Rooted at src/ so pages keep their folder
-// (src/offscreen/offscreen.html → dist/offscreen/offscreen.html). Also copies public/.
+// (src/popup/popup.html → dist/popup/popup.html). Also copies public/.
 await build({
   ...shared,
   root: 'src',
@@ -59,6 +59,7 @@ await build({
       input: {
         background: resolve('src/background/index.ts'),
         offscreen: resolve('src/offscreen/offscreen.html'),
+        popup: resolve('src/popup/popup.html'),
       },
       output: { entryFileNames: '[name].js' },
     },

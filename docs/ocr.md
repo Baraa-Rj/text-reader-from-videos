@@ -18,6 +18,16 @@ offscreen document ──{ ok, lines }──▶ service worker ──▶ content
   and reuses it. Chrome does not close `WORKERS` offscreen documents on its own, so later pauses
   skip initialization. The service worker checks `chrome.runtime.getContexts` before creating
   the document, because only one may exist.
+- **One queue for all tabs:** the single worker handles one frame at a time. For each tab only the
+  newest waiting frame runs (`LatestOnlyQueue`). A tab that resumes playback sends
+  `cancel-recognition`, which drops its waiting frame. A frame that Tesseract has already started
+  can't be aborted without killing the worker, so it finishes and the content script ignores the
+  result.
+- **Ordering:** the service worker sends every message to the offscreen document after awaiting
+  the same cached "document ready" promise, so a cancel can't overtake the same tab's next request.
+- **Timeouts:** worker start-up and `recognize` each time out after 20 s. A worker that times out
+  is terminated and a fresh one is created for the next frame. The content script gives up after
+  60 s overall and removes the "Reading text…" label.
 - **Transport:** runtime messages are JSON-serialized, so the frame travels as a lossless PNG
   data URL.
 

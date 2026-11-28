@@ -21,3 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   root. One span per line, stretched to the text's box, with letterbox/pillarbox-aware mapping.
   Ctrl+C and right-click → Copy keep line breaks. Selecting never toggles playback or opens
   YouTube's context menu. Escape dismisses the layer. A "Reading text…" label shows during OCR.
+- The layer is removed on play, seek, and YouTube navigation, and follows the player through
+  resizes, theater mode, and fullscreen.
+- In-flight OCR is cancelled when the video resumes. One worker serves all tabs, and only each
+  tab's newest frame runs. Worker start-up and recognition time out instead of hanging.
+- Toolbar popup with an on/off toggle (`storage` permission).

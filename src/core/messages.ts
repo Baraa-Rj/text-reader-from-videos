@@ -22,11 +22,26 @@ export interface RecognizeFrameRequest {
   readonly imageDataUrl: string;
 }
 
-/** Service worker → offscreen document: the same request, relayed. */
+/** Content script → service worker: drop this tab's pending OCR request (the video resumed). */
+export interface CancelRecognitionRequest {
+  readonly type: 'cancel-recognition';
+}
+
+/** Service worker → offscreen document: a tab's recognize request, relayed. */
 export interface OffscreenRecognizeRequest {
   readonly type: 'offscreen-recognize';
+  readonly tabId: number;
   readonly imageDataUrl: string;
 }
+
+/** Service worker → offscreen document: a tab's cancel request, relayed. */
+export interface OffscreenCancelRequest {
+  readonly type: 'offscreen-cancel';
+  readonly tabId: number;
+}
+
+/** `error` of a recognize response whose request was cancelled or replaced before it ran. */
+export const RECOGNITION_CANCELLED = 'cancelled';
 
 export type RecognizeFrameResponse =
   | { readonly ok: true; readonly lines: readonly OcrLine[] }
@@ -54,12 +69,24 @@ function hasImageDataUrl(value: object): boolean {
   return 'imageDataUrl' in value && typeof value.imageDataUrl === 'string';
 }
 
+function hasTabId(value: object): boolean {
+  return 'tabId' in value && typeof value.tabId === 'number';
+}
+
 export function isRecognizeFrameRequest(value: unknown): value is RecognizeFrameRequest {
   return hasType(value, 'recognize-frame') && hasImageDataUrl(value);
 }
 
+export function isCancelRecognitionRequest(value: unknown): value is CancelRecognitionRequest {
+  return hasType(value, 'cancel-recognition');
+}
+
 export function isOffscreenRecognizeRequest(value: unknown): value is OffscreenRecognizeRequest {
-  return hasType(value, 'offscreen-recognize') && hasImageDataUrl(value);
+  return hasType(value, 'offscreen-recognize') && hasImageDataUrl(value) && hasTabId(value);
+}
+
+export function isOffscreenCancelRequest(value: unknown): value is OffscreenCancelRequest {
+  return hasType(value, 'offscreen-cancel') && hasTabId(value);
 }
 
 export function isRecognizeFrameResponse(value: unknown): value is RecognizeFrameResponse {
