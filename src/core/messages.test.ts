@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isCancelRecognitionRequest,
   isCaptureVisibleTabRequest,
   isCaptureVisibleTabResponse,
+  isOffscreenCancelRequest,
   isOffscreenRecognizeRequest,
   isReadFrameTextMessage,
   isRecognizeFrameRequest,
@@ -45,15 +47,29 @@ describe('recognize messages', () => {
 
   it('accepts recognize requests that carry an image', () => {
     expect(isRecognizeFrameRequest({ type: 'recognize-frame', imageDataUrl: image })).toBe(true);
+    expect(
+      isOffscreenRecognizeRequest({ type: 'offscreen-recognize', tabId: 7, imageDataUrl: image }),
+    ).toBe(true);
+  });
+
+  it('requires a tab id on offscreen requests', () => {
     expect(isOffscreenRecognizeRequest({ type: 'offscreen-recognize', imageDataUrl: image })).toBe(
-      true,
+      false,
     );
+    expect(isOffscreenCancelRequest({ type: 'offscreen-cancel' })).toBe(false);
+    expect(isOffscreenCancelRequest({ type: 'offscreen-cancel', tabId: '7' })).toBe(false);
+    expect(isOffscreenCancelRequest({ type: 'offscreen-cancel', tabId: 7 })).toBe(true);
+  });
+
+  it('recognizes cancel requests from the content script', () => {
+    expect(isCancelRecognitionRequest({ type: 'cancel-recognition' })).toBe(true);
+    expect(isCancelRecognitionRequest({ type: 'offscreen-cancel', tabId: 1 })).toBe(false);
   });
 
   it('does not confuse the content and offscreen request types', () => {
-    expect(isOffscreenRecognizeRequest({ type: 'recognize-frame', imageDataUrl: image })).toBe(
-      false,
-    );
+    expect(
+      isOffscreenRecognizeRequest({ type: 'recognize-frame', tabId: 7, imageDataUrl: image }),
+    ).toBe(false);
     expect(isRecognizeFrameRequest({ type: 'offscreen-recognize', imageDataUrl: image })).toBe(
       false,
     );
