@@ -1,6 +1,6 @@
 {
   "name": "text-reader-from-videos",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Chrome extension that makes text in paused YouTube videos selectable.",
   "license": "MIT",

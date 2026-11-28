@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-28
+
+### Added
+
+- Extension icon in the toolbar, on `chrome://extensions`, and for the Chrome Web Store (until
+  now Chrome showed a generic letter).
+
 ## [0.2.0] - 2026-11-28
 
 ### Added
@@ -39,6 +46,7 @@ First release: pause a YouTube video, select the text in the frame, and copy it.
   tab's newest frame runs. Worker start-up and recognition time out instead of hanging.
 - Toolbar popup with an on/off toggle (`storage` permission).
 
-[Unreleased]: https://github.com/Baraa-Rj/text-reader-from-videos/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Baraa-Rj/text-reader-from-videos/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/Baraa-Rj/text-reader-from-videos/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Baraa-Rj/text-reader-from-videos/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Baraa-Rj/text-reader-from-videos/releases/tag/v0.1.0
