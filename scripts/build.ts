@@ -1,5 +1,6 @@
 // Builds the extension into dist/. Flags: --debug (unminified, debug helpers on), --watch.
 import { cp, rm } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { build, type InlineConfig } from 'vite';
 
 const OUT_DIR = 'dist';
@@ -43,13 +44,22 @@ const sharedBuild = {
 await rm(OUT_DIR, { recursive: true, force: true });
 await Promise.all(TESSERACT_ASSETS.map(([from, to]) => cp(from, `${OUT_DIR}/${to}`)));
 
-// Service worker (and, later, extension pages): ES modules. Also copies public/ (manifest.json).
+// Service worker and extension pages: ES modules. Rooted at src/ so pages keep their folder
+// (src/offscreen/offscreen.html → dist/offscreen/offscreen.html). Also copies public/.
 await build({
   ...shared,
+  root: 'src',
+  publicDir: resolve('public'),
   build: {
     ...sharedBuild,
+    outDir: resolve(OUT_DIR),
+    // The preload link is ignored in extension pages ("cross-world resource mismatch").
+    modulePreload: false,
     rolldownOptions: {
-      input: { background: 'src/background/index.ts' },
+      input: {
+        background: resolve('src/background/index.ts'),
+        offscreen: resolve('src/offscreen/offscreen.html'),
+      },
       output: { entryFileNames: '[name].js' },
     },
   },

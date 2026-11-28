@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   isCaptureVisibleTabRequest,
   isCaptureVisibleTabResponse,
+  isOffscreenRecognizeRequest,
   isReadFrameTextMessage,
+  isRecognizeFrameRequest,
+  isRecognizeFrameResponse,
 } from './messages';
 
 describe('message guards', () => {
@@ -35,4 +38,43 @@ describe('message guards', () => {
   ])('rejects malformed capture response %j', (value) => {
     expect(isCaptureVisibleTabResponse(value)).toBe(false);
   });
+});
+
+describe('recognize messages', () => {
+  const image = 'data:image/png;base64,';
+
+  it('accepts recognize requests that carry an image', () => {
+    expect(isRecognizeFrameRequest({ type: 'recognize-frame', imageDataUrl: image })).toBe(true);
+    expect(isOffscreenRecognizeRequest({ type: 'offscreen-recognize', imageDataUrl: image })).toBe(
+      true,
+    );
+  });
+
+  it('does not confuse the content and offscreen request types', () => {
+    expect(isOffscreenRecognizeRequest({ type: 'recognize-frame', imageDataUrl: image })).toBe(
+      false,
+    );
+    expect(isRecognizeFrameRequest({ type: 'offscreen-recognize', imageDataUrl: image })).toBe(
+      false,
+    );
+  });
+
+  it.each([{ type: 'recognize-frame' }, { type: 'recognize-frame', imageDataUrl: 1 }])(
+    'rejects recognize request without an image %j',
+    (value) => {
+      expect(isRecognizeFrameRequest(value)).toBe(false);
+    },
+  );
+
+  it('accepts well-formed recognize responses', () => {
+    expect(isRecognizeFrameResponse({ ok: true, lines: [] })).toBe(true);
+    expect(isRecognizeFrameResponse({ ok: false, error: 'failed' })).toBe(true);
+  });
+
+  it.each([undefined, { ok: true }, { ok: true, lines: 'x' }, { ok: false }])(
+    'rejects malformed recognize response %j',
+    (value) => {
+      expect(isRecognizeFrameResponse(value)).toBe(false);
+    },
+  );
 });

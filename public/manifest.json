@@ -4,7 +4,10 @@
   "version": "0.1.0",
   "description": "Makes text in paused YouTube videos selectable and copyable. OCR runs locally.",
   "minimum_chrome_version": "120",
-  "permissions": ["activeTab"],
+  "permissions": ["activeTab", "offscreen"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+  },
   "background": {
     "service_worker": "background.js",
     "type": "module"
@@ -18,7 +21,9 @@
   ],
   "commands": {
     "read-frame-text": {
-      "suggested_key": { "default": "Alt+Shift+T" },
+      "suggested_key": {
+        "default": "Alt+Shift+T"
+      },
       "description": "Read text in the current video frame"
     }
   }
