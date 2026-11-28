@@ -6,9 +6,19 @@ over the text in the video, so you can select it with the mouse and copy it with
 
 All processing happens on your machine: no cloud calls, no API keys, no telemetry.
 
-> **Status:** early development (v0.1.0 in progress). The current build captures the paused frame,
-> runs OCR on it locally, and logs the recognized lines to the console. The selectable text layer is
-> not built yet.
+> **Status:** early development (v0.1.0 in progress). Pausing a video shows a selectable text layer.
+> It does not yet follow resizes, theater mode, or fullscreen changes, and it stays visible when
+> playback resumes.
+
+## Usage
+
+1. Pause a YouTube video on a frame with text. A small "Reading text…" label appears for a second
+   or two.
+2. Select text in the video with the mouse, as on a web page. The selection is highlighted in blue.
+3. Copy it with Ctrl+C or right-click → Copy. Line breaks are kept.
+4. Press Escape to dismiss the layer. Alt+Shift+T reads the current frame again.
+
+If no text is found, nothing is shown.
 
 ## Development
 
@@ -51,7 +61,7 @@ the YouTube tab.
 ### Project layout
 
 - `src/core/`: pure logic with no DOM or Chrome API access, unit-tested next to the code (`*.test.ts`).
-- `src/content/`: the content script that runs on youtube.com (frame capture).
+- `src/content/`: the content script that runs on youtube.com (frame capture, text layer).
 - `src/background/`: the service worker (keyboard shortcut, screenshot fallback, OCR relay).
 - `src/offscreen/`: the offscreen document that hosts the Tesseract worker.
 - `src/shared/`: small helpers used by both, such as logging.
@@ -59,12 +69,13 @@ the YouTube tab.
 - `scripts/build.ts`: the build (Vite), run with Node's built-in TypeScript support.
 - `docs/frame-capture.md`: how frames are captured and what was verified.
 - `docs/ocr.md`: the OCR pipeline, CSP, preprocessing, timings, and bundled Tesseract assets.
+- `docs/text-layer.md`: how the layer is mounted, placed, and kept from controlling playback.
 
 ## Permissions
 
 | Permission / access                             | Why                                                                                                                                                                                                                              |
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Content script on `www.youtube.com`             | Reads the paused video frame and will draw the text layer. Shown at install as access to youtube.com.                                                                                                                            |
+| Content script on `www.youtube.com`             | Reads the paused video frame and draws the text layer. Shown at install as access to youtube.com.                                                                                                                                |
 | `activeTab`                                     | Fallback screenshot (`chrome.tabs.captureVisibleTab`) if the video frame can't be read directly. Granted only when you press the shortcut, for that tab. No install warning. See [docs/frame-capture.md](docs/frame-capture.md). |
 | `offscreen`                                     | Creates the hidden extension page that runs the Tesseract OCR worker. Content scripts and service workers can't host it. No install warning.                                                                                     |
 | CSP `'wasm-unsafe-eval'` (extension pages only) | Lets the bundled Tesseract WebAssembly compile. It does not allow JavaScript `eval` or remote code. See [docs/ocr.md](docs/ocr.md).                                                                                              |

@@ -8,7 +8,7 @@ export async function downloadFrame(frame: CapturedFrame): Promise<void> {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `yt-frame-${frame.source}-${new Date().toISOString().replace(/[:.]/g, '-')}.png`;
+  link.download = `yt-frame-${frame.geometry.kind}-${new Date().toISOString().replace(/[:.]/g, '-')}.png`;
   link.click();
   // Give the browser time to start reading the blob before releasing it.
   setTimeout(() => {
