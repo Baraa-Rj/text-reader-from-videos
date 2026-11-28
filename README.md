@@ -39,7 +39,7 @@ viewers use. You select it with the mouse and copy it like any text on a web pag
 
 Requires Chrome 120 or newer (or another Chromium-based browser that loads unpacked extensions).
 
-1. Download `text-reader-from-videos-v0.2.0.zip` from the
+1. Download `text-reader-from-videos-v0.2.1.zip` from the
    [latest release](https://github.com/Baraa-Rj/text-reader-from-videos/releases/latest).
 2. Unzip it into a folder you will keep. Chrome loads the extension from this folder every time.
 3. Open `chrome://extensions` and turn on **Developer mode** (top right).
