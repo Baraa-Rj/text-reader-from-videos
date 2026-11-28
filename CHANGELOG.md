@@ -14,3 +14,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Frame capture on pause at the video's native resolution, with a `captureVisibleTab` fallback.
 - Alt+Shift+T keyboard shortcut to capture the current frame.
 - Debug build (`npm run build:debug`) that downloads each captured frame as a PNG.
+- Local OCR with Tesseract.js in an offscreen document, with one worker kept alive between
+  pauses. Frames are converted to grayscale and upscaled when small, and words under 60%
+  confidence are dropped. Recognized lines and their boxes are logged to the console.

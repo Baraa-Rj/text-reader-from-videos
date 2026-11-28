@@ -6,8 +6,9 @@ over the text in the video, so you can select it with the mouse and copy it with
 
 All processing happens on your machine: no cloud calls, no API keys, no telemetry.
 
-> **Status:** early development (v0.1.0 in progress). The current build captures the paused frame
-> and logs it to the console; OCR and the text layer are not built yet.
+> **Status:** early development (v0.1.0 in progress). The current build captures the paused frame,
+> runs OCR on it locally, and logs the recognized lines to the console. The selectable text layer is
+> not built yet.
 
 ## Development
 
@@ -26,7 +27,8 @@ Load it in Chrome:
    `[yt-text-layer] content script loaded (watch page: true)`.
 
 To check frame capture, build with `npm run build:debug` instead, load `dist/`, and pause a video:
-the console logs `Captured W×H frame (source: video) in N ms` and the frame downloads as a PNG.
+the console logs `Captured W×H frame (source: video) in N ms`, the frame downloads as a PNG, and
+about a second later the console lists the recognized lines with their boxes (`OCR found N lines …`).
 Alt+Shift+T captures the current frame too (it pauses a playing video first). You can change the
 shortcut at `chrome://extensions/shortcuts`.
 
@@ -50,20 +52,31 @@ the YouTube tab.
 
 - `src/core/`: pure logic with no DOM or Chrome API access, unit-tested next to the code (`*.test.ts`).
 - `src/content/`: the content script that runs on youtube.com (frame capture).
-- `src/background/`: the service worker (keyboard shortcut, screenshot fallback).
+- `src/background/`: the service worker (keyboard shortcut, screenshot fallback, OCR relay).
+- `src/offscreen/`: the offscreen document that hosts the Tesseract worker.
 - `src/shared/`: small helpers used by both, such as logging.
 - `public/manifest.json`: the extension manifest, copied into `dist/` as is.
 - `scripts/build.ts`: the build (Vite), run with Node's built-in TypeScript support.
 - `docs/frame-capture.md`: how frames are captured and what was verified.
+- `docs/ocr.md`: the OCR pipeline, CSP, preprocessing, timings, and bundled Tesseract assets.
 
 ## Permissions
 
-| Permission / access                 | Why                                                                                                                                                                                                                              |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Content script on `www.youtube.com` | Reads the paused video frame and will draw the text layer. Shown at install as access to youtube.com.                                                                                                                            |
-| `activeTab`                         | Fallback screenshot (`chrome.tabs.captureVisibleTab`) if the video frame can't be read directly. Granted only when you press the shortcut, for that tab. No install warning. See [docs/frame-capture.md](docs/frame-capture.md). |
+| Permission / access                             | Why                                                                                                                                                                                                                              |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Content script on `www.youtube.com`             | Reads the paused video frame and will draw the text layer. Shown at install as access to youtube.com.                                                                                                                            |
+| `activeTab`                                     | Fallback screenshot (`chrome.tabs.captureVisibleTab`) if the video frame can't be read directly. Granted only when you press the shortcut, for that tab. No install warning. See [docs/frame-capture.md](docs/frame-capture.md). |
+| `offscreen`                                     | Creates the hidden extension page that runs the Tesseract OCR worker. Content scripts and service workers can't host it. No install warning.                                                                                     |
+| CSP `'wasm-unsafe-eval'` (extension pages only) | Lets the bundled Tesseract WebAssembly compile. It does not allow JavaScript `eval` or remote code. See [docs/ocr.md](docs/ocr.md).                                                                                              |
 
 Each permission added later will be listed and justified here.
+
+## Third-party assets
+
+OCR uses [Tesseract.js](https://github.com/naptha/tesseract.js) 7.0.0, `tesseract.js-core` 7.0.0,
+and English `4.0.0_best_int` data from `@tesseract.js-data/eng` 1.0.0 (all Apache-2.0). They are
+installed from npm at pinned versions and copied into `dist/tesseract/` at build time, with their
+license files. Nothing is downloaded at runtime. Details: [docs/ocr.md](docs/ocr.md).
 
 ## License
 
