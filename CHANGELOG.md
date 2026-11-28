@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Alt+Shift+T now runs a thorough read: a second, sparse-text OCR pass is merged into the regular
+  one, recovering text the quick read on pause misses (a URL beside an equation, slide titles).
+  It takes about twice as long; the label reads "Reading all text…".
+
 ## [0.1.0] - 2026-11-28
 
 First release: pause a YouTube video, select the text in the frame, and copy it.
