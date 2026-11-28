@@ -22,10 +22,22 @@ const sharedBuild = {
 
 await rm(OUT_DIR, { recursive: true, force: true });
 
-// Content scripts are injected as classic scripts, so this entry is a self-contained IIFE.
-// Also copies public/ (manifest.json).
+// Service worker (and, later, extension pages): ES modules. Also copies public/ (manifest.json).
 await build({
   ...shared,
+  build: {
+    ...sharedBuild,
+    rolldownOptions: {
+      input: { background: 'src/background/index.ts' },
+      output: { entryFileNames: '[name].js' },
+    },
+  },
+});
+
+// Content scripts are injected as classic scripts, so this entry is a self-contained IIFE.
+await build({
+  ...shared,
+  publicDir: false,
   build: {
     ...sharedBuild,
     lib: {
