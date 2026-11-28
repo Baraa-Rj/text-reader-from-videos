@@ -2,6 +2,7 @@ import { isReadFrameTextMessage } from '../core/messages';
 import { isWatchPage } from '../core/youtube-url';
 import { log, logError } from '../shared/log';
 import { captureFrame } from './capture';
+import { downloadFrame } from './debug-download';
 
 const PLAYER_VIDEO_SELECTOR = '#movie_player video.html5-main-video';
 
@@ -22,6 +23,7 @@ async function readFrame(video: HTMLVideoElement): Promise<void> {
     `Captured ${String(frame.canvas.width)}×${String(frame.canvas.height)} frame ` +
       `(source: ${frame.source}) in ${String(elapsed)} ms`,
   );
+  if (__DEBUG__) await downloadFrame(frame);
 }
 
 function reportError(error: unknown): void {
