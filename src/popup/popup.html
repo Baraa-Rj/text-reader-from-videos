@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Paused Video Text Layer</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 12px 14px;
+        min-width: 240px;
+        font:
+          13px/1.4 system-ui,
+          sans-serif;
+      }
+      label {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        cursor: pointer;
+      }
+    </style>
+    <script type="module" src="./index.ts"></script>
+  </head>
+  <body>
+    <label>
+      <input id="enabled" type="checkbox" />
+      Read text when a YouTube video is paused
+    </label>
+  </body>
+</html>

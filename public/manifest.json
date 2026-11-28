@@ -4,7 +4,11 @@
   "version": "0.1.0",
   "description": "Makes text in paused YouTube videos selectable and copyable. OCR runs locally.",
   "minimum_chrome_version": "120",
-  "permissions": ["activeTab", "offscreen"],
+  "action": {
+    "default_title": "Paused Video Text Layer",
+    "default_popup": "popup/popup.html"
+  },
+  "permissions": ["activeTab", "offscreen", "storage"],
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
   },
