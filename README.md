@@ -1,12 +1,26 @@
 # text-reader-from-videos
 
-A Chrome extension (Manifest V3) that makes text in paused YouTube videos selectable. When you pause a
-video, it reads the current frame with local OCR (Tesseract.js) and places an invisible text layer
-over the text in the video, so you can select it with the mouse and copy it with Ctrl+C.
+A Chrome extension that makes text in paused YouTube videos selectable. Pause a video, select the
+code, URL, or slide text with the mouse, and copy it with Ctrl+C.
 
-All processing happens on your machine: no cloud calls, no API keys, no telemetry.
+When you pause, the extension reads the current frame with OCR (Tesseract.js) and places an
+invisible text layer exactly over the text in the video, the same technique PDF viewers use. Everything
+runs on your machine: no cloud calls, no API keys, no telemetry.
 
-> **Status:** early development (v0.1.0 in progress).
+> **Demo:** a short GIF of pausing, selecting, and pasting will be added here.
+
+## Install
+
+Requires Chrome 120 or newer (or another Chromium-based browser that loads unpacked extensions).
+
+1. Download `text-reader-from-videos-v0.1.0.zip` from the
+   [latest release](https://github.com/Baraa-Rj/text-reader-from-videos/releases/latest).
+2. Unzip it into a folder you will keep. Chrome loads the extension from this folder every time.
+3. Open `chrome://extensions` and turn on **Developer mode** (top right).
+4. Click **Load unpacked** and select the unzipped folder (the one that contains `manifest.json`).
+5. Open any YouTube video and pause it on a frame with text.
+
+To build it yourself instead, see [Development](#development).
 
 ## Usage
 
@@ -16,62 +30,48 @@ All processing happens on your machine: no cloud calls, no API keys, no telemetr
 3. Copy it with Ctrl+C or right-click → Copy. Line breaks are kept.
 4. The layer goes away when you press Escape, resume playback, seek, or open another video. It
    follows the player through theater mode, fullscreen, and window resizes.
-5. Alt+Shift+T reads the current frame again (and pauses a playing video first).
+5. Alt+Shift+T reads the current frame again (and pauses a playing video first). You can change
+   the shortcut at `chrome://extensions/shortcuts`.
 
 If no text is found, nothing is shown. To turn the extension off, click its toolbar icon and
 uncheck **Read text when a YouTube video is paused**.
 
-## Development
+**Tip:** OCR works on the video stream's pixels. For small text, pick a higher quality (gear icon →
+Quality) or use theater mode or fullscreen before pausing.
 
-Requirements: Node.js 22.12+ (CI uses the version in `.nvmrc`) and Chrome 120+.
+## How it works
 
-```sh
-npm install
-npm run build        # produces a loadable extension in dist/
+```mermaid
+flowchart LR
+  subgraph tab["youtube.com tab"]
+    video["video element"] -- "pause" --> content["Content script"]
+    content -- "draws" --> layer["Text layer<br/>(shadow DOM inside #movie_player)"]
+  end
+  content -- "1. recognize-frame<br/>(PNG of the frame)" --> sw["Service worker"]
+  sw -- "creates once" --> offscreen["Offscreen document"]
+  sw -- "2. offscreen-recognize" --> offscreen
+  offscreen -- "grayscale, upscale" --> worker["Tesseract.js worker<br/>(WebAssembly, bundled)"]
+  worker -- "blocks → lines → words" --> offscreen
+  offscreen -- "3. lines + boxes" --> sw
+  sw -- "4. lines + boxes" --> content
+  shortcut["Alt+Shift+T"] --> sw
+  sw -- "read-frame-text" --> content
+  popup["Popup toggle"] --> storage[("chrome.storage")] --> content
 ```
 
-Load it in Chrome:
+1. **Capture.** On `pause`, the content script draws the `<video>` element onto a canvas at the
+   stream's native resolution. YouTube streams through a same-origin `blob:` URL, so the pixels
+   are readable. A tab-screenshot fallback exists for tainted frames.
+2. **OCR.** Content scripts on youtube.com can't host the extension's worker, so the frame goes to
+   an offscreen document through the service worker. One Tesseract worker stays alive between
+   pauses and serves all tabs, and only each tab's newest frame is processed.
+3. **Layout.** Line boxes are mapped from video pixels to the player (`object-fit` letterbox and
+   pillarbox math), split at wide gaps, and drawn as transparent spans stretched to each box.
+4. **Lifecycle.** Play, seek, navigation, and Escape remove the layer; resizes, theater mode, and
+   fullscreen re-lay it out.
 
-1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Click **Load unpacked** and select the `dist/` folder.
-3. Open a YouTube watch page and open DevTools (F12) → Console. You should see
-   `[yt-text-layer] content script loaded (watch page: true)`.
-
-To check frame capture, build with `npm run build:debug` instead, load `dist/`, and pause a video:
-the console logs `Captured W×H frame (source: video) in N ms`, the frame downloads as a PNG, and
-about a second later the console lists the recognized lines with their boxes (`OCR found N lines …`).
-Alt+Shift+T captures the current frame too (it pauses a playing video first). You can change the
-shortcut at `chrome://extensions/shortcuts`.
-
-After rebuilding, click the reload icon on the extension's card in `chrome://extensions` and refresh
-the YouTube tab.
-
-### Scripts
-
-| Script                 | What it does                                    |
-| ---------------------- | ----------------------------------------------- |
-| `npm run build`        | Bundle the extension into `dist/`               |
-| `npm run build:debug`  | Unminified build that downloads captured frames |
-| `npm run dev`          | Debug build that rebuilds on file changes       |
-| `npm run lint`         | ESLint (type-aware)                             |
-| `npm run format`       | Format all files with Prettier                  |
-| `npm run format:check` | Check formatting without writing                |
-| `npm run typecheck`    | TypeScript type check (`strict`)                |
-| `npm test`             | Unit tests (Vitest) for the pure logic modules  |
-
-### Project layout
-
-- `src/core/`: pure logic with no DOM or Chrome API access, unit-tested next to the code (`*.test.ts`).
-- `src/content/`: the content script that runs on youtube.com (frame capture, text layer).
-- `src/background/`: the service worker (keyboard shortcut, screenshot fallback, OCR relay).
-- `src/offscreen/`: the offscreen document that hosts the Tesseract worker.
-- `src/popup/`: the toolbar popup with the on/off toggle.
-- `src/shared/`: small helpers used by both, such as logging.
-- `public/manifest.json`: the extension manifest, copied into `dist/` as is.
-- `scripts/build.ts`: the build (Vite), run with Node's built-in TypeScript support.
-- `docs/frame-capture.md`: how frames are captured and what was verified.
-- `docs/ocr.md`: the OCR pipeline, CSP, preprocessing, timings, and bundled Tesseract assets.
-- `docs/text-layer.md`: how the layer is mounted, placed, and kept from controlling playback.
+Design notes and measurements: [frame capture](docs/frame-capture.md), [OCR](docs/ocr.md),
+[text layer](docs/text-layer.md).
 
 ## Permissions
 
@@ -83,7 +83,104 @@ the YouTube tab.
 | `storage`                                       | Remembers the popup's on/off setting (`chrome.storage.local`). No install warning.                                                                                                                                               |
 | CSP `'wasm-unsafe-eval'` (extension pages only) | Lets the bundled Tesseract WebAssembly compile. It does not allow JavaScript `eval` or remote code. See [docs/ocr.md](docs/ocr.md).                                                                                              |
 
-Each permission added later will be listed and justified here.
+The extension does not request access to other sites, browsing history, downloads, or the
+clipboard. Copying uses the browser's normal selection.
+
+## Known limitations
+
+- **YouTube watch pages only** (`www.youtube.com/watch`): not Shorts, embedded players, or
+  `m.youtube.com`. **English only.**
+- **Accuracy depends on the stream's resolution.** YouTube picks the quality from the player size,
+  so a small player often plays 480p, where small text such as a browser's address bar (about 7 px
+  tall) is not recognized. The same frame at 1080p was read correctly.
+- **Hard text is missed or garbled.** That includes low-contrast grey text, text on colored
+  buttons, stylized fonts, and text behind a presenter. Stray symbols (a mouse cursor, a logo) can
+  appear as extra one-character lines. Upscaling small frames sometimes puts a space inside a word.
+- **Slide titles can be missed.** Tesseract.js reads each frame as a single text block. That keeps
+  code and terminal lines intact, but a large title set apart from the body text may be skipped.
+  See [docs/ocr.md](docs/ocr.md).
+- **Speed:** about 1.2–2 s from pause to layer for typical frames, and up to 3–4 s for dense frames
+  (40+ lines, such as a full code editor at 1080p). The first pause after starting the browser
+  adds about 0.3 s while the OCR worker starts.
+- **Text under the player controls** can't be selected while the controls are visible; they stay
+  on top so they keep working. They hide after a moment without mouse movement.
+- **The selection highlight is approximate.** It covers the detected box but uses a standard font,
+  so it doesn't trace the video's letters exactly. The copied text is unaffected.
+- **Seeking while paused** removes the layer without reading the new frame. Press Alt+Shift+T.
+- **DRM-protected videos** (some purchased movies) decode to black frames, so no text is found.
+- **No custom icon yet;** Chrome shows a generic letter icon in the toolbar.
+
+## Manual test checklist
+
+Run against a fresh `npm run build` before each release. Results for v0.1.0: release build in
+Chromium 152 on Linux (headless, driven over the DevTools protocol), 2026-11-28. Times are for a
+pause after the worker has started.
+
+| #   | Scenario                                                                  | Expected                                                         | v0.1.0 result                                                                                                            |
+| --- | ------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Code tutorial with a URL on screen (React crash course, 25:00)            | Code and URL selectable; copy keeps line breaks                  | Pass at 1080p: `localhost:3000` and code lines read, 3.6 s (47 lines). At 480p the code is read but the 7 px URL is not. |
+| 2   | Slide-based lecture (MIT 6.0001 Lecture 1, 7:00)                          | Bullet text selectable and aligned                               | Pass: all 9 bullet lines read and aligned, 1.8 s. The slide title was missed (see limitations).                          |
+| 3   | Low-resolution video at 360p (Python course, 10:00)                       | Layer aligned; terminal text read                                | Pass: path, `Hello World`, and `finished with exit code` read and aligned, 1.4 s.                                        |
+| 4   | Frame with no text ("Me at the zoo", 0:08)                                | Nothing shown, no error                                          | Pass: OCR found 0 lines, no layer, no error.                                                                             |
+| 5   | Pause → fullscreen → select                                               | Layer follows into fullscreen; selecting doesn't toggle playback | Pending: needs a real display. The same re-layout path passed for theater mode and window resizes.                       |
+| 6   | Pause → navigate to another video                                         | Layer removed; pausing the new video works                       | Pass: removed on `yt-navigate-finish`; next pause shows an aligned layer.                                                |
+| 7   | Select across lines, Ctrl+C, paste                                        | Line breaks preserved; video stays paused                        | Pass: `/Library/Frameworks/Python.\nions/3.6/\nHello World:\n…` copied, still paused.                                    |
+| 8   | Click, double-click, drag released over the controls, right-click on text | No play/pause, no fullscreen, native context menu                | Pass.                                                                                                                    |
+| 9   | Play, seek, Escape, popup toggle off                                      | Layer removed each time; no reading while off                    | Pass.                                                                                                                    |
+
+## Development
+
+Requirements: Node.js 22.18+ (runs `scripts/build.ts` with built-in TypeScript support; CI uses
+the version in `.nvmrc`) and Chrome 120+.
+
+```sh
+npm install
+npm run build        # produces a loadable extension in dist/
+```
+
+Load `dist/` with **Load unpacked** as in [Install](#install). After rebuilding, click the reload
+icon on the extension's card in `chrome://extensions` and refresh the YouTube tab.
+
+`npm run build:debug` makes an unminified build that also downloads each captured frame as a PNG
+and logs every recognized line to the page console (prefix `[yt-text-layer]`).
+
+### Scripts
+
+| Script                 | What it does                                              |
+| ---------------------- | --------------------------------------------------------- |
+| `npm run build`        | Bundle the extension into `dist/`                         |
+| `npm run build:debug`  | Unminified build that downloads frames and logs OCR lines |
+| `npm run dev`          | Debug build that rebuilds on file changes                 |
+| `npm run lint`         | ESLint (type-aware)                                       |
+| `npm run format`       | Format all files with Prettier                            |
+| `npm run format:check` | Check formatting without writing                          |
+| `npm run typecheck`    | TypeScript type check (`strict`)                          |
+| `npm test`             | Unit tests (Vitest) for the pure logic modules            |
+
+CI (GitHub Actions) runs install → lint → format check → typecheck → test → build on every pull
+request and on pushes to `main`.
+
+### Project layout
+
+- `src/core/`: pure logic with no DOM or Chrome API access, unit-tested next to the code
+  (`*.test.ts`): coordinate mapping, line layout, OCR line extraction, message types, queueing.
+- `src/content/`: the content script on youtube.com (capture, text layer, lifecycle).
+- `src/background/`: the service worker (keyboard shortcut, screenshot fallback, OCR relay).
+- `src/offscreen/`: the offscreen document that hosts the Tesseract worker.
+- `src/popup/`: the toolbar popup with the on/off toggle.
+- `src/shared/`: small helpers used by more than one context, such as logging.
+- `public/manifest.json`: the extension manifest, copied into `dist/` as is.
+- `scripts/build.ts`: the build (Vite JS API), which also copies the Tesseract assets.
+- `docs/`: design notes and measurements.
+
+### Releasing
+
+1. Update `CHANGELOG.md` and the version in `package.json` and `public/manifest.json`.
+2. Run the [manual test checklist](#manual-test-checklist) against `npm run build`.
+3. After the release PR is merged: tag `main` (`git tag -a vX.Y.Z`), push the tag, run
+   `npm ci && npm run build`, zip the contents of `dist/`
+   (`cd dist && zip -r ../text-reader-from-videos-vX.Y.Z.zip .`), and attach the zip to a GitHub
+   Release with the changelog entry as notes.
 
 ## Third-party assets
 
