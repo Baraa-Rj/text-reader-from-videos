@@ -63,8 +63,44 @@
 Each span's text ends in `\n`. A drag across three spans copied
 `/Library/Frameworks/Python.\nions/3.6/\nHello World:\n`: one line per span, no doubled breaks.
 
+## Lifecycle
+
+`FrameReader` (`src/content/reader.ts`) owns the layer:
+
+| Event (on the player's `<video>`, or the document)   | Effect                                              |
+| ---------------------------------------------------- | --------------------------------------------------- |
+| `pause`                                              | read the frame (replaces any earlier layer or read) |
+| `play`, `seeking`                                    | dismiss the layer and cancel the read               |
+| `yt-navigate-finish` (YouTube's SPA navigation)      | dismiss                                             |
+| Escape                                               | dismiss                                             |
+| Popup toggle switched off                            | dismiss; later pauses and the shortcut are ignored  |
+| `ResizeObserver` (video, player), `fullscreenchange` | re-place the layer and lay the spans out again      |
+
+- **No re-attaching after navigation.** Media events don't bubble, so the listeners sit on
+  `document` in the capture phase and check that the target is `#movie_player`'s main video. They
+  keep working when YouTube swaps the page or the video element.
+- **Cancellation.** Each read gets an id; `dismiss()` bumps it, and a read that finds its id
+  stale stops without touching the page. If OCR was requested, a `cancel-recognition` message
+  drops it from the offscreen queue when it is still waiting (see [ocr.md](ocr.md)).
+- **Re-layout** is coalesced to one per animation frame and skipped when the video's box hasn't
+  changed, so an unchanged layer keeps the user's selection.
+
+Verified end to end in headless Chromium 152 (release build):
+
+| Step                                 | Layer                                             |
+| ------------------------------------ | ------------------------------------------------- |
+| Pause                                | shown, aligned with the `<video>` box             |
+| Viewport 1280×900 → 1000×700 → back  | follows (873×491 → 944×531 → 873×491), aligned    |
+| `t` (theater mode)                   | follows (→ 1145×644), aligned                     |
+| Play                                 | removed                                           |
+| Pause, then seek +30 s               | removed (and not re-read; the video stays paused) |
+| Pause, play 60 ms later, wait 4 s    | never shown; no OCR result applied                |
+| SPA navigation to another video      | removed                                           |
+| Pause on the new video               | shown, aligned                                    |
+| Popup off / pause / popup on / pause | removed / not shown / — / shown                   |
+
 ## Not covered by automated checks
 
-Headless Chromium accepts `requestFullscreen()` but does not change the layout, so fullscreen
-placement must be checked by hand. Resize, theater, and fullscreen changes after the layer is
-shown are handled in the next milestone.
+Headless Chromium accepts `requestFullscreen()` but does not change the layout, so fullscreen must
+be checked by hand. The same `fullscreenchange` and `ResizeObserver` path that handles theater
+mode handles it.
