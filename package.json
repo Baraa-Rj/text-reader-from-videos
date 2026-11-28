@@ -6,20 +6,22 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.18.0"
   },
   "scripts": {
-    "build": "vite build",
-    "dev": "vite build --watch",
-    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.ts",
+    "build:debug": "node scripts/build.ts --debug",
+    "dev": "node scripts/build.ts --debug --watch",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p scripts",
     "test": "vitest run"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/chrome": "0.3.9",
+    "@types/node": "24.19.4",
     "eslint": "10.16.0",
     "eslint-config-prettier": "10.1.9",
     "prettier": "3.10.1",
