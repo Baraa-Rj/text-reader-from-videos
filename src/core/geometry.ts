@@ -54,3 +54,13 @@ export function computeTabCrop(element: Rect, viewport: Size, screenshot: Size):
     },
   };
 }
+
+/** Smallest rectangle containing all of `rects`, or `null` for an empty list. */
+export function unionRects(rects: readonly Rect[]): Rect | null {
+  if (rects.length === 0) return null;
+  const left = Math.min(...rects.map((r) => r.x));
+  const top = Math.min(...rects.map((r) => r.y));
+  const right = Math.max(...rects.map((r) => r.x + r.width));
+  const bottom = Math.max(...rects.map((r) => r.y + r.height));
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
