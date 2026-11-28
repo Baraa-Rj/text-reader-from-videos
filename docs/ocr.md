@@ -68,6 +68,22 @@ least 720 px tall, at most 3× (480p → 2×, 360p → 2×, 240p → 3×, 720p a
 Words below 60% confidence (`DEFAULT_MIN_WORD_CONFIDENCE`) are dropped; most stray symbols on
 this sample scored below 35.
 
+## Page segmentation mode
+
+Tesseract.js doesn't set `tessedit_pageseg_mode`, so it uses the Tesseract API default,
+`PSM_SINGLE_BLOCK` (6), which treats the frame as one block of text. The `tesseract` command-line
+tool defaults to 3 (fully automatic). Words at or above 60% confidence, 2× grayscale input:
+
+| Frame               | PSM 6 (used)                                   | PSM 3 (auto)          | PSM 11 (sparse)              |
+| ------------------- | ---------------------------------------------- | --------------------- | ---------------------------- |
+| Code editor (React) | code lines intact (`3 const Header = () => {`) | most code lost        | code split into single words |
+| Terminal (Python)   | `Hello World` intact                           | `Hello` only          | `Hello` only                 |
+| GitHub sign-up page | navigation and form text                       | fragmented            | fragmented, extra noise      |
+| Lecture slide (MIT) | all bullets; **title missed**                  | title and all bullets | title, bullets, and noise    |
+
+Code and terminal text matter most for this extension, so the default (6) stays. The cost is
+that a slide title set far apart from the body can be missed.
+
 ## Timing
 
 Headless Chromium 152 on Linux, 8 cores, 854×480 frame (2× → 1708×960 for OCR):
@@ -79,6 +95,17 @@ Headless Chromium 152 on Linux, 8 cores, 854×480 frame (2× → 1708×960 for O
 | Preprocess                          | ~10 ms      | ~5 ms        |
 | `recognize`                         | ~1.5 s      | ~1.2 s       |
 | **Pause → lines in content script** | **~1.9 s**  | **~1.25 s**  |
+
+Across the v0.1.0 manual test videos (later pauses, release build):
+
+| Frame                                  | Lines | Pause → lines |
+| -------------------------------------- | ----- | ------------- |
+| No text, 240p                          | 0     | 1.4 s         |
+| Terminal, 360p                         | 3     | 1.4 s         |
+| Lecture slide, 480p                    | 10    | 1.8 s         |
+| Web page, 480p                         | 10    | 2.0 s         |
+| Code editor + sidebar, 480p            | 35    | 2.7 s         |
+| Code editor + sidebar + browser, 1080p | 47    | 3.6 s         |
 
 Most of the time is spent inside Tesseract recognizing actual text. Grayscale at 1× takes about
 as long as 2×, because grayscale is what lets Tesseract find the text in the first place.
