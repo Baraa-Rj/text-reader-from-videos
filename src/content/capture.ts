@@ -1,17 +1,18 @@
 import { dataUrlToBlob } from '../core/data-url';
-import { computeTabCrop, type Rect } from '../core/geometry';
+import { computeTabCrop } from '../core/geometry';
+import type { FrameGeometry } from '../core/mapping';
 import { type CaptureVisibleTabRequest, isCaptureVisibleTabResponse } from '../core/messages';
 import { log } from '../shared/log';
 
 /**
- * A still image of the paused video.
- * - `video`: the decoded frame at native resolution (`videoWidth × videoHeight`).
- * - `tab`: fallback screenshot of the video element as displayed; `region` is the part of the
- *   element it shows, in CSS pixels relative to the element's top-left.
+ * A still image of the paused video and how its pixels map onto the video element.
+ * `geometry.kind` is `video` for the decoded frame at native resolution, or `tab` for the
+ * fallback screenshot of the element as displayed.
  */
-export type CapturedFrame =
-  | { readonly source: 'video'; readonly canvas: OffscreenCanvas }
-  | { readonly source: 'tab'; readonly canvas: OffscreenCanvas; readonly region: Rect };
+export interface CapturedFrame {
+  readonly canvas: OffscreenCanvas;
+  readonly geometry: FrameGeometry;
+}
 
 /** Captures the current frame, or returns `null` when the video has no frame to show yet. */
 export async function captureFrame(video: HTMLVideoElement): Promise<CapturedFrame | null> {
@@ -33,7 +34,10 @@ function captureFromVideo(video: HTMLVideoElement): CapturedFrame {
   context.drawImage(video, 0, 0);
   // Reading a single pixel is enough to make a tainted canvas throw a SecurityError.
   context.getImageData(0, 0, 1, 1);
-  return { source: 'video', canvas };
+  return {
+    canvas,
+    geometry: { kind: 'video', size: { width: canvas.width, height: canvas.height } },
+  };
 }
 
 async function captureFromTab(video: HTMLVideoElement): Promise<CapturedFrame | null> {
@@ -63,7 +67,15 @@ async function captureFromTab(video: HTMLVideoElement): Promise<CapturedFrame | 
       crop.width,
       crop.height,
     );
-    return { source: 'tab', canvas, region };
+    return {
+      canvas,
+      geometry: {
+        kind: 'tab',
+        size: { width: canvas.width, height: canvas.height },
+        region,
+        element: { width: element.width, height: element.height },
+      },
+    };
   } finally {
     screenshot.close();
   }

@@ -22,7 +22,7 @@ async function readFrame(video: HTMLVideoElement): Promise<void> {
   const captured = performance.now();
   log(
     `Captured ${String(frame.canvas.width)}×${String(frame.canvas.height)} frame ` +
-      `(source: ${frame.source}) in ${String(Math.round(captured - started))} ms`,
+      `(source: ${frame.geometry.kind}) in ${String(Math.round(captured - started))} ms`,
   );
   if (__DEBUG__) await downloadFrame(frame);
 
