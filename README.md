@@ -1,13 +1,39 @@
-# text-reader-from-videos
+<p align="center">
+  <img src="public/icons/icon-128.png" width="96" height="96" alt="" />
+</p>
 
-A Chrome extension that makes text in paused YouTube videos selectable. Pause a video, select the
-code, URL, or slide text with the mouse, and copy it with Ctrl+C.
+<h1 align="center">text-reader-from-videos</h1>
 
-When you pause, the extension reads the current frame with OCR (Tesseract.js) and places an
-invisible text layer exactly over the text in the video, the same technique PDF viewers use. Everything
-runs on your machine: no cloud calls, no API keys, no telemetry.
+<p align="center">
+  <strong>Pause a YouTube video. Select the text in the frame. Copy it.</strong><br />
+  A Chrome extension for code, URLs, commands, and slides that are stuck inside a video.
+</p>
 
-> **Demo:** a short GIF of pausing, selecting, and pasting will be added here.
+<p align="center">
+  <a href="https://github.com/Baraa-Rj/text-reader-from-videos/actions/workflows/ci.yml"><img src="https://github.com/Baraa-Rj/text-reader-from-videos/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/Baraa-Rj/text-reader-from-videos/releases/latest"><img src="https://img.shields.io/github/v/release/Baraa-Rj/text-reader-from-videos" alt="Latest release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Baraa-Rj/text-reader-from-videos" alt="MIT license" /></a>
+  <img src="https://img.shields.io/badge/Chrome-120%2B-4285F4" alt="Chrome 120+" />
+  <img src="https://img.shields.io/badge/OCR-100%25%20local-2ea44f" alt="OCR runs locally" />
+</p>
+
+<p align="center">
+  <img src="docs/assets/demo.gif" width="720" alt="Pausing a lecture video, selecting the Python code on the slide, and pasting it as text" />
+  <br />
+  <sub>Demo video frame: <a href="https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/">MIT OpenCourseWare 6.0001</a>, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. See <a href="docs/assets/CREDITS.md">credits</a>.</sub>
+</p>
+
+When you pause, the extension reads the current frame with OCR ([Tesseract.js](https://github.com/naptha/tesseract.js))
+and places an invisible text layer exactly over the text in the video, the same technique PDF
+viewers use. You select it with the mouse and copy it like any text on a web page.
+
+- **Private:** OCR runs on your computer. No cloud calls, no account, no API keys, no tracking.
+  See the [privacy policy](PRIVACY.md).
+- **Doesn't get in the way:** selecting text never pauses or resumes the video, and the layer
+  disappears when you press play.
+- **Keeps the structure:** copied text keeps its line breaks.
+- **Thorough read on demand:** if the quick read misses something, Alt+Shift+T runs a second,
+  slower OCR pass.
 
 ## Install
 
@@ -111,6 +137,8 @@ clipboard. Copying uses the browser's normal selection.
 - **The selection highlight is approximate.** It covers the detected box but uses a standard font,
   so it doesn't trace the video's letters exactly. The copied text is unaffected.
 - **Seeking while paused** removes the layer without reading the new frame. Press Alt+Shift+T.
+- **Indentation isn't copied.** Code keeps its line breaks but loses leading spaces, and OCR
+  sometimes adds a space before `(`.
 - **URLs aren't corrected.** OCR can drop or misread characters (for example `http://` or a final
   letter), so check a copied URL before using it.
 - **DRM-protected videos** (some purchased movies) decode to black frames, so no text is found.
@@ -195,6 +223,13 @@ and English `4.0.0_best_int` data from `@tesseract.js-data/eng` 1.0.0 (all Apach
 installed from npm at pinned versions and copied into `dist/tesseract/` at build time, with their
 license files. Nothing is downloaded at runtime. Details: [docs/ocr.md](docs/ocr.md).
 
+## Contributing
+
+Bug reports with a video link and timestamp are the most useful thing you can send. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for how to report a missed or misread text and how to set up
+the project.
+
 ## License
 
-[MIT](LICENSE)
+Code: [MIT](LICENSE). The demo GIF and store images contain frames from MIT OpenCourseWare under
+CC BY-NC-SA 4.0; see [docs/assets/CREDITS.md](docs/assets/CREDITS.md).

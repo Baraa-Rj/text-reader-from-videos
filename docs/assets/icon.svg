@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Source for public/icons/*.png (rendered with rsvg-convert). -->
+  <rect x="4" y="4" width="120" height="120" rx="26" fill="#1f2937"/>
+  <rect x="20" y="30" width="12" height="40" rx="3" fill="#ffffff"/>
+  <rect x="40" y="30" width="12" height="40" rx="3" fill="#ffffff"/>
+  <rect x="62" y="31" width="46" height="10" rx="5" fill="#9ca3af"/>
+  <rect x="62" y="59" width="38" height="10" rx="5" fill="#9ca3af"/>
+  <rect x="16" y="80" width="96" height="26" rx="7" fill="#3b82f6"/>
+  <rect x="26" y="88" width="76" height="10" rx="5" fill="#ffffff"/>
+</svg>
