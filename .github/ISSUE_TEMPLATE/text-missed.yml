@@ -1,0 +1,47 @@
+name: Text missed or misread
+description: The extension didn't find text in a paused video, or copied it wrong.
+labels: [ocr]
+body:
+  - type: input
+    id: url
+    attributes:
+      label: Video link with timestamp
+      description: Right-click the video → "Copy video URL at current time".
+      placeholder: https://www.youtube.com/watch?v=…&t=123s
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Text you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What you got
+      description: The copied text, or "nothing was selectable".
+    validations:
+      required: true
+  - type: dropdown
+    id: thorough
+    attributes:
+      label: Did Alt+Shift+T (thorough read) find it?
+      options: ['Yes', 'No', "Didn't try"]
+    validations:
+      required: true
+  - type: input
+    id: quality
+    attributes:
+      label: Video quality
+      description: Gear icon → Quality (for example 480p, 1080p, Auto).
+  - type: input
+    id: versions
+    attributes:
+      label: Extension and Chrome version
+      placeholder: 0.2.0, Chrome 152
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot of the paused frame
+      description: Drag an image here.
