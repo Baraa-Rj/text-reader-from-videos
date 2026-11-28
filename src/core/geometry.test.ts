@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeTabCrop, intersectRects } from './geometry';
+import { computeTabCrop, intersectRects, unionRects } from './geometry';
 
 describe('intersectRects', () => {
   it('returns the overlapping area', () => {
@@ -70,5 +70,29 @@ describe('computeTabCrop', () => {
     expect(
       computeTabCrop({ x: 100, y: 719.9, width: 50, height: 50 }, viewport, viewport),
     ).toBeNull();
+  });
+});
+
+describe('unionRects', () => {
+  it('returns null for no rectangles', () => {
+    expect(unionRects([])).toBeNull();
+  });
+
+  it('returns a single rectangle unchanged', () => {
+    expect(unionRects([{ x: 1, y: 2, width: 3, height: 4 }])).toEqual({
+      x: 1,
+      y: 2,
+      width: 3,
+      height: 4,
+    });
+  });
+
+  it('spans all rectangles', () => {
+    expect(
+      unionRects([
+        { x: 10, y: 5, width: 20, height: 10 },
+        { x: 40, y: 2, width: 10, height: 20 },
+      ]),
+    ).toEqual({ x: 10, y: 2, width: 40, height: 20 });
   });
 });
