@@ -3,6 +3,7 @@ import { isWatchPage } from '../core/youtube-url';
 import { log, logError } from '../shared/log';
 import { captureFrame } from './capture';
 import { downloadFrame } from './debug-download';
+import { recognizeFrame } from './ocr-client';
 
 const PLAYER_VIDEO_SELECTOR = '#movie_player video.html5-main-video';
 
@@ -18,16 +19,27 @@ async function readFrame(video: HTMLVideoElement): Promise<void> {
     log('No frame available to capture');
     return;
   }
-  const elapsed = Math.round(performance.now() - started);
+  const captured = performance.now();
   log(
     `Captured ${String(frame.canvas.width)}×${String(frame.canvas.height)} frame ` +
-      `(source: ${frame.source}) in ${String(elapsed)} ms`,
+      `(source: ${frame.source}) in ${String(Math.round(captured - started))} ms`,
   );
   if (__DEBUG__) await downloadFrame(frame);
+
+  const lines = await recognizeFrame(frame.canvas);
+  const recognized = performance.now();
+  log(
+    `OCR found ${String(lines.length)} lines in ${String(Math.round(recognized - captured))} ms ` +
+      `(${String(Math.round(recognized - started))} ms since pause)`,
+  );
+  for (const line of lines) {
+    const { x, y, width, height } = line.bbox;
+    log(`  [${String(x)},${String(y)} ${String(width)}×${String(height)}] ${line.text}`);
+  }
 }
 
 function reportError(error: unknown): void {
-  logError('Frame capture failed:', error);
+  logError('Reading the frame failed:', error);
 }
 
 // `pause` does not bubble, so listen in the capture phase at the document. This keeps working
